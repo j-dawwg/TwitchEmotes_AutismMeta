@@ -32,7 +32,7 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_]+$")  # base addon splits words on space , '
 MAX_TEX = 8192   # tallest strip the base packs use
 MAX_FPS = 30     # animator ticks every 33 ms
 CHAT = 28        # chat display height, same as the base addon
-WIDE = 1.25      # static images at least this much wider than tall keep their width
+WIDE = 1.25      # images at least this much wider than tall keep their width
 INTERFACE = "16001, 120100, 120105"  # Forever, plus retail so it loads there too
 
 
@@ -239,13 +239,21 @@ def build(args) -> Path:
             frames, fps = resample(frames, durs, args.size)
             n = len(frames)
             h = next_pow2(n * args.size)
-            strip = Image.new("RGBA", (args.size, h), (0, 0, 0, 0))
+            # Wide: stretch each frame over a double-width cell; main.lua draws it at `wide`.
+            aspect = round(frames[0].width / frames[0].height, 3)
+            wide = aspect >= WIDE
+            w = args.size * 2 if wide else args.size
+            strip = Image.new("RGBA", (w, h), (0, 0, 0, 0))
             for i, fr in enumerate(frames):
-                strip.paste(fit(fr, args.size), (0, i * args.size))
+                cell = fr.resize((w, args.size), Image.LANCZOS) if wide else fit(fr, args.size)
+                strip.paste(cell, (0, i * args.size))
             write_tga(strip, out / "emotes" / tga)
-            anim[tga] = dict(nFrames=n, frameWidth=args.size, frameHeight=args.size,
-                             imageWidth=args.size, imageHeight=h, framerate=fps)
-            print(f"  {name:24s} animated {n} frames @ {fps} fps, {args.size}x{h}")
+            anim[tga] = dict(nFrames=n, frameWidth=w, frameHeight=args.size,
+                             imageWidth=w, imageHeight=h, framerate=fps)
+            if wide:
+                anim[tga]["wide"] = aspect
+            print(f"  {name:24s} animated {n} frames @ {fps} fps, {w}x{h}"
+                  + (f", wide ({round(CHAT * aspect)}px in chat)" if wide else ""))
         emotes.append((name, tga, suffix))
 
     for p in problems:

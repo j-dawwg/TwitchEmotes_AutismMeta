@@ -32,6 +32,7 @@ In game, `/tam` lists every emote. Type an emote's name in chat, or type `:` and
      - **Static emotes:** transparent borders are trimmed, then the image is scaled into a 64×64 texture (`--static-size`).
      - **Wide static emotes** (at least 1.25:1, like HOLD): they get a 128×64 texture, keep their width in chat, and are cropped to the content.
      - **Animated emotes:** 32 px frames, at most 256 per strip. Longer clips are played at a lower frame rate to fit. For example, a 24 s clip at 25 fps plays at about 10.6 fps.
+     - **Wide animated emotes** (at least 1.25:1, like ABOBA): 64 px wide frames, drawn at their real shape in chat.
    - After each build, `build/preview.png` shows every emote with its name. Animated ones are marked `*`.
 2. Build and install:
    ```bash
@@ -77,6 +78,8 @@ The build warns when a name is already used by the base addon or another install
 - Autocomplete: the chat edit boxes hold a reference to the base addon's `AllTwitchEmoteNames` table, so the pack adds its names to that table. Hardcore instead calls `SetupAutoComplete` a second time, which stacks a second set of hooks.
 - Animated emotes are vertical strips 32 px wide, padded to a power-of-two height. GIF frames with uneven delays are resampled to a fixed rate of up to 30 fps.
 - The base animator only matches `Interface\AddOns\TwitchEmotes\Emotes\…`. The pack wraps that function and animates its own paths after the original runs. Hardcore replaces the function outright, with a pattern that matches any `TwitchEmotes*` folder. If Hardcore loads after this pack, its version takes over and still covers this pack, which is why the name has to start with `TwitchEmotes_`.
+- The base addon's Dec 1, 2026 update only runs that function on lines holding one of its own animated emotes, so the pack also walks Blizzard's visible chat lines itself, about 30 times a second.
+- Wide animated emotes carry a `wide` ratio in their animation data. The pack wraps the base's two frame-string builders to draw those at the right width; all other emotes go to the original functions.
 - EllesmereUI Chat hides Blizzard's chat text (alpha 0) and draws every line in its own unnamed ScrollingMessageFrame on the chat panel. The base animator only walks Blizzard's `visibleLines`, so under EllesmereUI every animated emote stayed on frame 1. The pack finds those frames through `EllesmereUI._chatCFD(chatFrame).bg` (rescanned every 2 s; on Forever that frame reports type `Frame` and `IsVisible()` false, so neither is checked) and runs the same per-line updater on them, about 30 times a second while animation is on. Without EllesmereUI this does nothing.
 - Adds one category to the emote menu on the minimap button, split into chunks of 40.
 
